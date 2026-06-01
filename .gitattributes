@@ -1,7 +1,32 @@
 import sqlite3
-from enum import Enum
 
 ARQUIVO_DB = "inventario_seguranca.db"
+
+CATEGORIAS_ATIVO = {
+    1: "Notebooks",
+    2: "Servidores",
+    3: "Estações de Trabalho",
+    4: "Roteadores",
+    5: "Impressoras de Rede",
+    6: "Sistemas Internos",
+    7: "Softwares Licenciados",
+    8: "Aplicações Web",
+    9: "Bancos de Dados"
+}
+
+SEVERIDADE = {
+    1: "Baixa",
+    2: "Média",
+    3: "Alta",
+    4: "Crítica"
+}
+
+STATUS_VULN = {
+    1: "Aberta",
+    2: "Em tratamento",
+    3: "Corrigida",
+    4: "Aceita como risco"
+}
 
 def conectar_banco():
     conn = sqlite3.connect(ARQUIVO_DB)
@@ -37,29 +62,6 @@ def inicializar_banco():
     conn.commit()
     conn.close()
 
-class TipoAtivo(Enum):
-    NOTEBOOKS = 1
-    SERVIDORES = 2
-    ESTACOES_DE_TRABALHO = 3
-    ROTEADORES = 4
-    IMPRESSORAS_DE_REDE = 5
-    SISTEMAS_INTERNOS = 6
-    SOFTWARES_LICENCIADOS = 7
-    APLICACOES_WEB = 8
-    BANCOS_DE_DADOS = 9
-
-class Severidade(Enum):
-    BAIXA = 1
-    MEDIA = 2
-    ALTA = 3
-    CRITICA = 4
-
-class StatusVuln(Enum):
-    ABERTA = 1
-    EM_TRATAMENTO = 2
-    CORRIGIDA = 3
-    ACEITA_COMO_RISCO = 4
-
 def coletar_dados_vulnerabilidade():
     print("\n[Dica: Digite 'v' para voltar]")
     desc = input("Descrição da vulnerabilidade: ").strip()
@@ -67,34 +69,40 @@ def coletar_dados_vulnerabilidade():
 
     while True:
         print("\nNíveis de Severidade:")
-        for sev in Severidade:
-            print(f"{sev.value} - {sev.name.capitalize()}")
+        for codigo, nome in SEVERIDADE.items():
+            print(f"{codigo} - {nome}")
+            
         s_input = input("Escolha o código da severidade: ").strip()
         if s_input.lower() == "v": return None
+        
         try:
             s_cod = int(s_input)
-            severidade_nome = Severidade(s_cod).name.capitalize()
-            break
-        except (ValueError, KeyError):
+            if s_cod in SEVERIDADE:
+                severidade_nome = SEVERIDADE[s_cod]
+                break
             print("[!] Código inválido.")
+        except ValueError:
+            print("[!] Digite um número válido.")
 
     while True:
         print("\nStatus da Vulnerabilidade:")
-        for st in StatusVuln:
-            nome_exibicao = st.name.replace("_", " ").capitalize()
-            print(f"{st.value} - {nome_exibicao}")
+        for codigo, nome in STATUS_VULN.items():
+            print(f"{codigo} - {nome}")
+            
         st_input = input("Escolha o código do status: ").strip()
         if st_input.lower() == "v": return None
+        
         try:
             st_cod = int(st_input)
-            status_enum = StatusVuln(st_cod)
-            status_nome = status_enum.name.replace("_", " ").capitalize()
-            break
-        except (ValueError, KeyError):
+            if st_cod in STATUS_VULN:
+                status_nome = STATUS_VULN[st_cod]
+                break
             print("[!] Código inválido.")
+        except ValueError:
+            print("[!] Digite um número válido.")
 
     responsavel_corr = None
-    if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
+    if st_cod in [2, 3]:
         responsavel_corr = input("Nome do responsável pela ação/correção: ").strip()
         if responsavel_corr.lower() == "v": return None
 
@@ -115,17 +123,20 @@ def cadastrar_ativo():
 
     while True:
         print("\nCategorias de Ativos:")
-        for tipo in TipoAtivo:
-            nome_exibicao = tipo.name.replace("_", " ").capitalize()
-            print(f"{tipo.value} - {nome_exibicao}")
+        for codigo, nome_cat in CATEGORIAS_ATIVO.items():
+            print(f"{codigo} - {nome_cat}")
+            
         t_input = input("Escolha o código da categoria: ").strip()
         if t_input.lower() == "v": return
+        
         try:
             t_cod = int(t_input)
-            tipo_nome = TipoAtivo(t_cod).name.replace("_", " ").capitalize()
-            break
-        except (ValueError, KeyError):
+            if t_cod in CATEGORIAS_ATIVO:
+                tipo_nome = CATEGORIAS_ATIVO[t_cod]
+                break
             print("[!] Categoria inválida.")
+        except ValueError:
+            print("[!] Digite um número válido.")
 
     conn, cursor = conectar_banco()
     
@@ -297,23 +308,24 @@ def gerenciar_vulnerabilidades_ativo():
         
         while True:
             print("\nNovo Status:")
-            for st in StatusVuln:
-                print(f"{st.value} - {st.name.replace('_', ' ').capitalize()}")
+            for codigo, nome_status in STATUS_VULN.items():
+                print(f"{codigo} - {nome_status}")
+                
             st_input = input("Escolha o status: ").strip()
             if st_input.lower() == "v": 
                 conn.close()
                 return
             try:
                 st_cod = int(st_input)
-                status_enum = StatusVuln(st_cod)
-                break
-            except (ValueError, KeyError):
+                if st_cod in STATUS_VULN:
+                    novo_status = STATUS_VULN[st_cod]
+                    break
+                print("[!] Código inválido.")
+            except ValueError:
                 print("[!] Código inválido.")
                 
-        novo_status = status_enum.name.replace("_", " ").capitalize()
-        
         responsavel_acao = None
-        if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
+        if st_cod in [2, 3]:
             responsavel_acao = input("Nome do responsável pela ação: ").strip()
             
         cursor.execute("""
@@ -322,7 +334,7 @@ def gerenciar_vulnerabilidades_ativo():
             WHERE id = ?;
         """, (novo_status, responsavel_acao, vuln_selecionada['id']))
         conn.commit()
-        print("[+] Status atualizado com sucesso no SQLite.")
+        print("[+] Status updated com sucesso no SQLite.")
 
     elif opcao == "3":
         print(f"\n--- ATUALIZAR DADOS DO ATIVO #{ativo['id']} ---")
@@ -343,7 +355,7 @@ def gerenciar_vulnerabilidades_ativo():
             WHERE id = ?;
         """, (novo_nome, novo_resp, nova_local, ativo['id']))
         conn.commit()
-        print("[+] Dados estruturais updated com sucesso!")
+        print("[+] Dados estruturais atualizados com sucesso!")
         
     conn.close()
 

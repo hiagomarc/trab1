@@ -4,7 +4,7 @@ import ativos
 def menu():
     database.inicializar_banco()
     while True:
-        print("\n===== GESTÃO DE ATIVOS E VULNERABILIDADES =====")
+        print("\n===== GESTÃO DE ATIVOS & VULNERABILIDADES =====")
         print("1. Cadastrar Ativo\n2. Consultar Ativos\n3. Gerenciar Ativo\n4. Remover Ativo\n0. Sair")
         opcao = input("\nSelecione: ").strip()
 

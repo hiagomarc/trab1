@@ -1,9 +1,6 @@
-[25/05, 21:51] Hiago 🍂: import json
+import json
 from enum import Enum
 
-# ==========================================
-# 1. ENUMERAÇÕES
-# ==========================================
 class TipoAtivo(Enum):
     NOTEBOOKS = 1
     SERVIDORES = 2
@@ -27,9 +24,6 @@ class StatusVuln(Enum):
     CORRIGIDA = 3
     ACEITA_COMO_RISCO = 4
 
-# ==========================================
-# 2. CLASSES
-# ==========================================
 class Vulnerabilidade:
     def __init__(self, descricao, severidade, status, responsavel_correcao=None):
         self.descricao = descricao
@@ -67,10 +61,7 @@ class Ativo:
             "vulnerabilidades": [v.to_dict() for v in self.vulnerabilidades]
         }
 
-# ==========================================
-# 3. PERSISTÊNCIA
-# ==========================================
-ARQUIVO_DB = "database_seguranca.json"
+ARQUIVO_DB = "inventario_seguranca.json"
 base_ativos = {}
 
 def gerar_proximo_id():
@@ -84,7 +75,7 @@ def salvar_dados():
         with open(ARQUIVO_DB, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4, ensure_ascii=False)
     except Exception as e:
-        print(f"Erro ao salvar dados: {e}")
+        print(f"[!] Erro ao salvar dados no JSON: {e}")
 
 def carregar_dados():
     global base_ativos
@@ -92,6 +83,7 @@ def carregar_dados():
         with open(ARQUIVO_DB, "r", encoding="utf-8") as f:
             dados_brutos = json.load(f)
         base_ativos.clear()
+        
         for id_str, info in dados_brutos.items():
             novo_ativo = Ativo(
                 info["id_ativo"],
@@ -112,46 +104,37 @@ def carregar_dados():
     except FileNotFoundError:
         base_ativos = {}
     except json.JSONDecodeError:
-        print("[!] Arquivo JSON corrompido.")
+        print("[!] Arquivo JSON corrompido ou mal formatado. Iniciando base vazia.")
         base_ativos = {}
 
-# ==========================================
-# 4. FUNÇÕES AUXILIARES
-# ==========================================
 def coletar_dados_vulnerabilidade():
     print("\n[Dica: Digite 'v' para voltar]")
     desc = input("Descrição da vulnerabilidade: ").strip()
-    if desc.lower() == "v":
-        return None
+    if desc.lower() == "v": return None
 
-    # Severidade
     while True:
         print("\nNíveis de Severidade:")
         for sev in Severidade:
-            print(f"{sev.value} - {sev.name.capitalize()}")
+            print(f"{sev.value} - {sev.name.replace('_', ' ').title()}")
         s_input = input("Escolha o código da severidade: ").strip()
-        if s_input.lower() == "v":
-            return None
+        if s_input.lower() == "v": return None
         try:
             s_cod = int(s_input)
-            severidade_nome = Severidade(s_cod).name.capitalize()
+            severidade_nome = Severidade(s_cod).name.replace("_", " ").title()
             break
         except (ValueError, KeyError):
             print("[!] Código inválido.")
 
-    # Status
     while True:
         print("\nStatus da Vulnerabilidade:")
         for st in StatusVuln:
-            nome_exibicao = st.name.replace("_", " ").capitalize()
-            print(f"{st.value} - {nome_exibicao}")
+            print(f"{st.value} - {st.name.replace('_', ' ').title()}")
         st_input = input("Escolha o código do status: ").strip()
-        if st_input.lower() == "v":
-            return None
+        if st_input.lower() == "v": return None
         try:
             st_cod = int(st_input)
             status_enum = StatusVuln(st_cod)
-            status_nome = status_enum.name.replace("_", " ").capitalize()
+            status_nome = status_enum.name.replace("_", " ").title()
             break
         except (ValueError, KeyError):
             print("[!] Código inválido.")
@@ -159,14 +142,10 @@ def coletar_dados_vulnerabilidade():
     responsavel_corr = None
     if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
         responsavel_corr = input("Nome do responsável pela ação/correção: ").strip()
-        if responsavel_corr.lower() == "v":
-            return None
+        if responsavel_corr.lower() == "v": return None
 
     return Vulnerabilidade(desc, severidade_nome, status_nome, responsavel_corr)
 
-# ==========================================
-# 5. OPERAÇÕES
-# ==========================================
 def cadastrar_ativo():
     print("\n--- NOVO CADASTRO ---")
     print("[Dica: Digite 'v' para voltar]")
@@ -181,50 +160,43 @@ def cadastrar_ativo():
     local = input("Setor/Localização: ").strip()
     if local.lower() == "v": return
 
-    # Tipo
     while True:
         print("\nCategorias de Ativos:")
         for tipo in TipoAtivo:
-            nome_exibicao = tipo.name.replace("_", " ").capitalize()
-            print(f"{tipo.value} - {nome_exibicao}")
+            print(f"{tipo.value} - {tipo.name.replace('_', ' ').title()}")
         t_input = input("Escolha o código da categoria: ").strip()
-        if t_input.lower() == "v":
-            return
+        if t_input.lower() == "v": return
         try:
             t_cod = int(t_input)
-            tipo_nome = TipoAtivo(t_cod).name.replace("_", " ").capitalize()
+            tipo_nome = TipoAtivo(t_cod).name.replace("_", " ").title()
             break
         except (ValueError, KeyError):
             print("[!] Categoria inválida.")
 
-    novo = Ativo(id_at, nome, tipo_nome, local, responsavel)
-    base_ativos[id_at] = novo
-    print(f"\n[+] Ativo pré-cadastrado com ID: {id_at}")
-
-    # Vulnerabilidades
+    novo_ativo = Ativo(id_at, nome, tipo_nome, local, responsavel)
+    
     while True:
-        opcao_vuln = input("Deseja adicionar vulnerabilidade? (S/N): ").strip().lower()
-        if opcao_vuln == "v":
-            salvar_dados()
-            return
-        elif opcao_vuln == "s":
-            nova_vuln = coletar_dados_vulnerabilidade()
-            if nova_vuln:
-                novo.adicionar_vulnerabilidade(nova_vuln)
-                print("[+] Vulnerabilidade adicionada.")
+        opcao_vuln = input("Deseja adicionar uma vulnerabilidade inicial? (S/N): ").strip().lower()
+        if opcao_vuln == "s":
+            v = coletar_dados_vulnerabilidade()
+            if v:
+                novo_ativo.adicionar_vulnerabilidade(v)
+                print("[+] Vulnerabilidade registrada.")
             break
-        elif opcao_vuln == "n":
+        elif opcao_vuln in ["n", "v"]:
             break
         else:
             print("[!] Digite apenas S ou N.")
-            
+
+    base_ativos[id_at] = novo_ativo
     salvar_dados()
-    print("\n[+] Dados gravados com sucesso.\n")
+    print(f"\n[+] Ativo cadastrado com sucesso! ID Gerado: {id_at}\n")
 
 def mostrar_indice():
     if not base_ativos:
-        print("\n[!] Nenhum ativo cadastrado.")
+        print("\n[!] Nenhum ativo cadastrado no sistema.")
         return False
+        
     print("\n--- LISTA DE ATIVOS ---")
     print(f"{'ID':<6} | {'NOME/HOSTNAME':<20}")
     print("-" * 35)
@@ -232,36 +204,31 @@ def mostrar_indice():
         print(f"{id_at:<6} | {base_ativos[id_at].nome:<20}")
     return True
 
-# ==========================================
-# ATUALIZADO: Consulta com exibição de Status
-# ==========================================
 def consultar_ativo():
     if not base_ativos:
-        print("\n[!] Nenhum ativo encontrado.")
+        print("\n[!] Nenhum ativo cadastrado no sistema.")
         return
+
     print("\n--- CONSULTA DE ATIVOS ---")
     termo = input("Digite parte do nome (Enter para listar todos): ").strip().lower()
     
-    encontrados = {}
-    for id_at, ativo in base_ativos.items():
-        if termo in ativo.nome.lower():
-            encontrados[id_at] = ativo
+    encontrados = {id_at: obj for id_at, obj in base_ativos.items() if termo in obj.nome.lower()}
 
     if not encontrados:
-        print("[!] Nenhum resultado.")
+        print("[!] Nenhum resultado encontrado.")
         return
 
     print("\n--- RESULTADOS ---")
-    for id_at in encontrados:
-        print(f"{id_at} - {encontrados[id_at].nome}")
+    for id_at, obj in encontrados.items():
+        print(f"{id_at} - {obj.nome}")
 
     while True:
-        escolha = input("\nDigite o ID para detalhes (ou 'v'): ").strip()
-        if escolha.lower() == "v":
-            return
+        escolha = input("\nDigite o ID para detalhes (ou 'v' para voltar): ").strip()
+        if escolha.lower() == "v": return
         try:
-            escolha = int(escolha)
-            ativo = encontrados.get(escolha)
+            escolha_id = int(escolha)
+            ativo = encontrados.get(escolha_id)
+            
             if ativo:
                 print(f"\n==========================================")
                 print(f"DETALHES DO ATIVO #{ativo.id_ativo}")
@@ -276,10 +243,7 @@ def consultar_ativo():
                 
                 if ativo.vulnerabilidades:
                     for v in ativo.vulnerabilidades:
-                        # Exibe o responsável se o status necessitar de um (Corrigida ou Em tratamento)
                         info_corr = f" (Responsável: {v.responsavel_correcao})" if v.responsavel_correcao else ""
-                        
-                        # Mostra de forma organizada: [SEVERIDADE] Descrição - STATUS (Responsável se houver)
                         print(f" -> [{v.severidade.upper()}] {v.descricao}")
                         print(f"    Status de Tratamento: {v.status}{info_corr}\n")
                 else:
@@ -287,76 +251,66 @@ def consultar_ativo():
                 print(f"==========================================")
                 break
             else:
-                print("[!] ID inválido.")
+                print("[!] ID inválido de resultado.")
         except ValueError:
             print("[!] Digite um número válido.")
 
 def gerenciar_vulnerabilidades_ativo():
-    if not mostrar_indice():
-        return
+    if not mostrar_indice(): return
+    
     while True:
         id_input = input("\nID do ativo para gerenciar (ou 'v' para voltar): ").strip()
-        if id_input.lower() == "v":
-            return
+        if id_input.lower() == "v": return
         try:
             id_at = int(id_input)
             ativo = base_ativos.get(id_at)
-            if ativo:
-                break
+            if ativo: break
             print("[!] Ativo não encontrado.")
         except ValueError:
             print("[!] ID inválido.")
 
-    print(f"\nAtivo Selecionado: {ativo.nome}")
-    print(f"Tipo: {ativo.tipo} | Local: {ativo.localizacao} | Responsável: {ativo.responsavel}")
-    
-    if ativo.vulnerabilidades:
-        print("\nVulnerabilidades atuais:")
-        for i, v in enumerate(ativo.vulnerabilidades, start=1):
-            info_corr = f" (Resp: {v.responsavel_correcao})" if v.responsavel_correcao else ""
-            print(f"{i} - [{v.severidade.upper()}] {v.descricao} (Status: {v.status}{info_corr})")
-    else:
-        print("[!] Este ativo não possui falhas registradas.")
-
-    print("\nO que deseja fazer?")
+    print(f"\nO que deseja fazer no ativo '{ativo.nome}'?")
     print("1. Adicionar nova vulnerabilidade")
     print("2. Modificar status de uma vulnerabilidade")
-    print("3. Editar dados do ativo (Nome, Tipo, Localização, Responsável)")
+    print("3. Editar dados estruturais do ativo")
     print("v. Voltar")
     opcao = input("Escolha uma opção: ").strip()
-    if opcao.lower() == "v":
-        return
+    if opcao.lower() == "v": return
 
     if opcao == "1":
-        nova_vuln = coletar_dados_vulnerabilidade()
-        if nova_vuln:
-            ativo.adicionar_vulnerabilidade(nova_vuln)
-            print("[+] Nova vulnerabilidade adicionada.")
+        v = coletar_dados_vulnerabilidade()
+        if v:
+            ativo.adicionar_vulnerabilidade(v)
+            salvar_dados()
+            print("[+] Nova vulnerabilidade adicionada e salva.")
             
     elif opcao == "2":
         if not ativo.vulnerabilidades:
             print("[!] Não há vulnerabilidades para modificar.")
             return
+        
+        print("\nVulnerabilidades atuais:")
+        for i, v in enumerate(ativo.vulnerabilidades, start=1):
+            print(f"{i} - [{v.severidade.upper()}] {v.descricao} (Status: {v.status})")
+            
         while True:
-            idx_input = input("Número da vulnerabilidade (ou 'v'): ").strip()
-            if idx_input.lower() == "v":
-                return
+            idx_input = input("Número do item (ou 'v'): ").strip()
+            if idx_input.lower() == "v": return
             try:
                 idx = int(idx_input) - 1
-                if 0 <= idx < len(ativo.vulnerabilidades):
-                    break
-                print("[!] Número inválido.")
+                if 0 <= idx < len(ativo.vulnerabilidades): break
+                print("[!] Item inválido.")
             except ValueError:
                 print("[!] Digite um número.")
                 
+        vuln_selecionada = ativo.vulnerabilidades[idx]
+        
         while True:
             print("\nNovo Status:")
             for st in StatusVuln:
-                nome_exibicao = st.name.replace("_", " ").capitalize()
-                print(f"{st.value} - {nome_exibicao}")
+                print(f"{st.value} - {st.name.replace('_', ' ').title()}")
             st_input = input("Escolha o status: ").strip()
-            if st_input.lower() == "v":
-                return
+            if st_input.lower() == "v": return
             try:
                 st_cod = int(st_input)
                 status_enum = StatusVuln(st_cod)
@@ -364,72 +318,56 @@ def gerenciar_vulnerabilidades_ativo():
             except (ValueError, KeyError):
                 print("[!] Código inválido.")
                 
-        ativo.vulnerabilidades[idx].status = status_enum.name.replace("_", " ").capitalize()
+        novo_status = status_enum.name.replace("_", " ").title()
         
+        responsavel_acao = None
         if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
-            nome_resp = input("Nome do responsável pela ação/correção: ").strip()
-            if nome_resp.lower() == "v":
-                return
-            ativo.vulnerabilidades[idx].responsavel_correcao = nome_resp
-        else:
-            ativo.vulnerabilidades[idx].responsavel_correcao = None
+            responsavel_acao = input("Nome do responsável pela ação: ").strip()
             
-        print("[+] Status atualizado.")
+        vuln_selecionada.status = novo_status
+        vuln_selecionada.responsavel_correcao = responsavel_acao
+        salvar_dados()
+        print("[+] Status updated com sucesso no JSON.")
 
     elif opcao == "3":
         print(f"\n--- ATUALIZAR DADOS DO ATIVO #{ativo.id_ativo} ---")
         print("[Dica: Pressione Enter sem digitar nada para manter o dado atual]")
         
-        novo_nome = input(f"Nome/Hostname atual [{ativo.nome}]: ").strip()
-        if novo_nome.lower() == 'v': return
-        if novo_nome != "":
-            ativo.nome = novo_nome
+        novo_nome = input(f"Nome atual [{ativo.nome}]: ").strip()
+        if novo_nome != "": ativo.nome = novo_nome
 
         novo_resp = input(f"Responsável atual [{ativo.responsavel}]: ").strip()
-        if novo_resp.lower() == 'v': return
-        if novo_resp != "":
-            ativo.responsavel = novo_resp
+        if novo_resp != "": ativo.responsavel = novo_resp
 
-        nova_local = input(f"Localização/Setor atual [{ativo.localizacao}]: ").strip()
-        if nova_local.lower() == 'v': return
-        if nova_local != "":
-            ativo.localizacao = nova_local
+        nova_local = input(f"Localização atual [{ativo.localizacao}]: ").strip()
+        if nova_local != "": ativo.localizacao = nova_local
 
-        while True:
-            print(f"\nCategoria atual: {ativo.tipo}")
-            print("Deseja alterar? Digite o código da nova categoria ou Enter para pular:")
-            for tipo in TipoAtivo:
-                nome_exibicao = tipo.name.replace("_", " ").capitalize()
-                print(f"{tipo.value} - {nome_exibicao}")
-            
-            t_input = input("Escolha o código (ou Enter para pular): ").strip()
-            if t_input.lower() == 'v': return
-            if t_input == "":
+        salvar_dados()
+        print("[+] Dados estruturais atualizados com sucesso no JSON!")
+
+def remover_ativo():
+    if not mostrar_indice(): return
+    while True:
+        id_input = input("\nID do ativo para remover definitivamente (ou 'v'): ").strip()
+        if id_input.lower() == "v": return
+        try:
+            id_at = int(id_input)
+            if id_at in base_ativos:
+                del base_ativos[id_at]
+                salvar_dados()
+                print("[+] Ativo e todas as vulnerabilidades vinculadas foram removidos.")
                 break
-            try:
-                t_cod = int(t_input)
-                ativo.tipo = TipoAtivo(t_cod).name.replace("_", " ").capitalize()
-                break
-            except (ValueError, KeyError):
-                print("[!] Categoria inválida. Tente novamente.")
+            print("[!] ID não encontrado.")
+        except ValueError:
+            print("[!] Digite um número válido.")
 
-        print("[+] Dados do ativo updated com sucesso!")
-        
-    else:
-        print("[!] Opção inválida.")
-        
-    salvar_dados()
-
-# ==========================================
-# 6. MENU PRINCIPAL
-# ==========================================
 def menu():
     carregar_dados()
     while True:
-        print("\n===== SISTEMA DE INVENTÁRIO TI =====")
+        print("\n===== SISTEMA DE INVENTÁRIO TI (PERSISTÊNCIA JSON) =====")
         print("1. Cadastrar Ativo")
         print("2. Listar e Consultar Ativos")
-        print("3. Gerenciar Ativo (Vulnerabilidades / Dados do Ativo)")
+        print("3. Gerenciar Ativo (Vulnerabilidades / Estrutura)")
         print("4. Remover Ativo")
         print("0. Sair")
         opcao = input("\nSelecione: ").strip()
@@ -441,454 +379,10 @@ def menu():
         elif opcao == "3":
             gerenciar_vulnerabilidades_ativo()
         elif opcao == "4":
-            if mostrar_indice():
-                while True:
-                    id_rem_input = input("ID para remover (ou 'v'): ").strip()
-                    if id_rem_input.lower() == "v":
-                        break
-                    try:
-                        id_rem = int(id_rem_input)
-                        if id_rem in base_ativos:
-                            del base_ativos[id_rem]
-                            salvar_dados()
-                            print("[+] Ativo removido com sucesso.")
-                            break
-                        else:
-                            print("[!] ID não encontrado.")
-                    except ValueError:
-                        print("[!] Digite um número válido.")
-        elif opcao == "0":
-            print("\n[!] Salvando dados...")
-            salvar_dados()
-            print("\n======= PROGRAMA FINALIZADO =======")
-            print("Obrigado por utilizar o sistema.")
-            break
-        else:
-            print("[!] Opção inválida.")
-
-# ==========================================
-# EXECUÇÃO
-# ==========================================
-if __name__ == "__main__":
-    menu()
-[25/05, 21:59] Hiago 🍂: import sqlite3
-from enum import Enum
-
-# ==========================================
-# 1. CONFIGURAÇÃO DO BANCO DE DADOS (sqlite3)
-# ==========================================
-ARQUIVO_DB = "inventario_seguranca.db"
-
-def conectar_banco():
-    """Retorna uma conexão e um cursor para o banco de dados."""
-    conn = sqlite3.connect(ARQUIVO_DB)
-    # Permite acessar colunas pelos nomes (ex: linha['nome']) em vez de apenas índices
-    conn.row_factory = sqlite3.Row
-    return conn, conn.cursor()
-
-def inicializar_banco():
-    """Cria as tabelas e ativa o suporte a chaves estrangeiras."""
-    conn, cursor = conectar_banco()
-    
-    # ATENÇÃO: Por padrão, o SQLite desativa chaves estrangeiras. Precisamos ativar manualmente:
-    cursor.execute("PRAGMA foreign_keys = ON;")
-    
-    # Tabela de Ativos
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS ativos (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome TEXT NOT NULL,
-        tipo TEXT NOT NULL,
-        localizacao TEXT NOT NULL,
-        responsavel TEXT NOT NULL
-    );
-    """)
-    
-    # Tabela de Vulnerabilidades (Relacionamento 1 para Muitos)
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS vulnerabilidades (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        descricao TEXT NOT NULL,
-        severidade TEXT NOT NULL,
-        status TEXT NOT NULL,
-        responsavel_correcao TEXT,
-        ativo_id INTEGER NOT NULL,
-        FOREIGN KEY (ativo_id) REFERENCES ativos (id) ON DELETE CASCADE
-    );
-    """)
-    
-    conn.commit()
-    conn.close()
-
-# ==========================================
-# 2. ENUMERAÇÕES
-# ==========================================
-class TipoAtivo(Enum):
-    NOTEBOOKS = 1
-    SERVIDORES = 2
-    ESTACOES_DE_TRABALHO = 3
-    ROTEADORES = 4
-    IMPRESSORAS_DE_REDE = 5
-    SISTEMAS_INTERNOS = 6
-    SOFTWARES_LICENCIADOS = 7
-    APLICACOES_WEB = 8
-    BANCOS_DE_DADOS = 9
-
-class Severidade(Enum):
-    BAIXA = 1
-    MEDIA = 2
-    ALTA = 3
-    CRITICA = 4
-
-class StatusVuln(Enum):
-    ABERTA = 1
-    EM_TRATAMENTO = 2
-    CORRIGIDA = 3
-    ACEITA_COMO_RISCO = 4
-
-# ==========================================
-# 3. FUNÇÕES AUXILIARES
-# ==========================================
-def coletar_dados_vulnerabilidade():
-    print("\n[Dica: Digite 'v' para voltar]")
-    desc = input("Descrição da vulnerabilidade: ").strip()
-    if desc.lower() == "v": return None
-
-    while True:
-        print("\nNíveis de Severidade:")
-        for sev in Severidade:
-            print(f"{sev.value} - {sev.name.capitalize()}")
-        s_input = input("Escolha o código da severidade: ").strip()
-        if s_input.lower() == "v": return None
-        try:
-            s_cod = int(s_input)
-            severidade_nome = Severidade(s_cod).name.capitalize()
-            break
-        except (ValueError, KeyError):
-            print("[!] Código inválido.")
-
-    while True:
-        print("\nStatus da Vulnerabilidade:")
-        for st in StatusVuln:
-            nome_exibicao = st.name.replace("_", " ").capitalize()
-            print(f"{st.value} - {nome_exibicao}")
-        st_input = input("Escolha o código do status: ").strip()
-        if st_input.lower() == "v": return None
-        try:
-            st_cod = int(st_input)
-            status_enum = StatusVuln(st_cod)
-            status_nome = status_enum.name.replace("_", " ").capitalize()
-            break
-        except (ValueError, KeyError):
-            print("[!] Código inválido.")
-
-    responsavel_corr = None
-    if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
-        responsavel_corr = input("Nome do responsável pela ação/correção: ").strip()
-        if responsavel_corr.lower() == "v": return None
-
-    return {"descricao": desc, "severidade": severidade_nome, "status": status_nome, "responsavel_correcao": responsavel_corr}
-
-# ==========================================
-# 4. OPERAÇÕES DO SISTEMA (SQL PURO)
-# ==========================================
-def cadastrar_ativo():
-    print("\n--- NOVO CADASTRO ---")
-    print("[Dica: Digite 'v' para voltar]")
-    
-    nome = input("Nome/Hostname do Ativo: ").strip()
-    if nome.lower() == "v": return
-    
-    responsavel = input("Responsável: ").strip()
-    if responsavel.lower() == "v": return
-    
-    local = input("Setor/Localização: ").strip()
-    if local.lower() == "v": return
-
-    while True:
-        print("\nCategorias de Ativos:")
-        for tipo in TipoAtivo:
-            nome_exibicao = tipo.name.replace("_", " ").capitalize()
-            print(f"{tipo.value} - {nome_exibicao}")
-        t_input = input("Escolha o código da categoria: ").strip()
-        if t_input.lower() == "v": return
-        try:
-            t_cod = int(t_input)
-            tipo_nome = TipoAtivo(t_cod).name.replace("_", " ").capitalize()
-            break
-        except (ValueError, KeyError):
-            print("[!] Categoria inválida.")
-
-    conn, cursor = conectar_banco()
-    
-    # Inserindo o ativo
-    cursor.execute("""
-        INSERT INTO ativos (nome, tipo, localizacao, responsavel)
-        VALUES (?, ?, ?, ?);
-    """, (nome, tipo_nome, local, responsavel))
-    
-    # Captura o ID que o banco de dados acabou de gerar automaticamente
-    ativo_id = cursor.lastrowid
-
-    # Verifica se quer adicionar vulnerabilidade inicial
-    while True:
-        opcao_vuln = input("Deseja adicionar uma vulnerabilidade inicial? (S/N): ").strip().lower()
-        if opcao_vuln == "s":
-            v = coletar_dados_vulnerabilidade()
-            if v:
-                cursor.execute("""
-                    INSERT INTO vulnerabilidades (descricao, severidade, status, responsavel_correcao, ativo_id)
-                    VALUES (?, ?, ?, ?, ?);
-                """, (v['descricao'], v['severidade'], v['status'], v['responsavel_correcao'], ativo_id))
-                print("[+] Vulnerabilidade registrada.")
-            break
-        elif opcao_vuln in ["n", "v"]:
-            break
-        else:
-            print("[!] Digite apenas S ou N.")
-
-    conn.commit()
-    conn.close()
-    print(f"\n[+] Ativo cadastrado com sucesso! ID Gerado: {ativo_id}\n")
-
-def mostrar_indice():
-    conn, cursor = conectar_banco()
-    cursor.execute("SELECT id, nome FROM ativos ORDER BY id;")
-    ativos = cursor.fetchall()
-    conn.close()
-
-    if not ativos:
-        print("\n[!] Nenhum ativo cadastrado no banco de dados.")
-        return False
-        
-    print("\n--- LISTA DE ATIVOS ---")
-    print(f"{'ID':<6} | {'NOME/HOSTNAME':<20}")
-    print("-" * 35)
-    for ativo in ativos:
-        print(f"{ativo['id']:<6} | {ativo['nome']:<20}")
-    return True
-
-def consultar_ativo():
-    print("\n--- CONSULTA DE ATIVOS ---")
-    termo = input("Digite parte do nome (Enter para listar todos): ").strip()
-    
-    conn, cursor = conectar_banco()
-    # Uso do LIKE para buscas parciais
-    cursor.execute("SELECT id, nome FROM ativos WHERE nome LIKE ?;", (f"%{termo}%",))
-    encontrados = cursor.fetchall()
-
-    if not encontrados:
-        print("[!] Nenhum resultado encontrado.")
-        conn.close()
-        return
-
-    print("\n--- RESULTADOS ---")
-    for ativo in encontrados:
-        print(f"{ativo['id']} - {ativo['nome']}")
-
-    while True:
-        escolha = input("\nDigite o ID para detalhes (ou 'v'): ").strip()
-        if escolha.lower() == "v": 
-            conn.close()
-            return
-        try:
-            escolha_id = int(escolha)
-            # Busca o ativo estrutural
-            cursor.execute("SELECT * FROM ativos WHERE id = ?;", (escolha_id,))
-            ativo = cursor.fetchone()
-            
-            if ativo:
-                print(f"\n==========================================")
-                print(f"DETALHES DO ATIVO #{ativo['id']}")
-                print(f"==========================================")
-                print(f"Nome/Hostname:      {ativo['nome']}")
-                print(f"Tipo/Categoria:     {ativo['tipo']}")
-                print(f"Localização/Setor:  {ativo['localizacao']}")
-                print(f"Responsável Geral:  {ativo['responsavel']}")
-                print(f"------------------------------------------")
-                print("Vulnerabilidades Registradas:")
-                print(f"------------------------------------------")
-                
-                # Busca as vulnerabilidades atreladas a esse ativo_id
-                cursor.execute("SELECT * FROM vulnerabilidades WHERE ativo_id = ?;", (escolha_id,))
-                vulnerabilidades = cursor.fetchall()
-                
-                if vulnerabilidades:
-                    for v in vulnerabilidades:
-                        info_corr = f" (Responsável: {v['responsavel_correcao']})" if v['responsavel_correcao'] else ""
-                        print(f" -> [{v['severidade'].upper()}] {v['descricao']}")
-                        print(f"    Status de Tratamento: {v['status']}{info_corr}\n")
-                else:
-                    print(" -> Nenhuma vulnerabilidade encontrada para este ativo.")
-                print(f"==========================================")
-                break
-            else:
-                print("[!] ID inválido.")
-        except ValueError:
-            print("[!] Digite um número válido.")
-            
-    conn.close()
-
-def gerenciar_vulnerabilidades_ativo():
-    if not mostrar_indice(): return
-    
-    while True:
-        id_input = input("\nID do ativo para gerenciar (ou 'v' para voltar): ").strip()
-        if id_input.lower() == "v": return
-        try:
-            id_at = int(id_input)
-            conn, cursor = conectar_banco()
-            cursor.execute("SELECT * FROM ativos WHERE id = ?;", (id_at,))
-            ativo = cursor.fetchone()
-            if ativo: break
-            print("[!] Ativo não encontrado.")
-            conn.close()
-        except ValueError:
-            print("[!] ID inválido.")
-
-    print(f"\nO que deseja fazer no ativo '{ativo['nome']}'?")
-    print("1. Adicionar nova vulnerabilidade")
-    print("2. Modificar status de uma vulnerabilidade")
-    print("3. Editar dados estruturais do ativo")
-    print("v. Voltar")
-    opcao = input("Escolha uma opção: ").strip()
-    if opcao.lower() == "v": 
-        conn.close()
-        return
-
-    if opcao == "1":
-        v = coletar_dados_vulnerabilidade()
-        if v:
-            cursor.execute("""
-                INSERT INTO vulnerabilidades (descricao, severidade, status, responsavel_correcao, ativo_id)
-                VALUES (?, ?, ?, ?, ?);
-            """, (v['descricao'], v['severidade'], v['status'], v['responsavel_correcao'], id_at))
-            conn.commit()
-            print("[+] Nova vulnerabilidade adicionada ao banco.")
-            
-    elif opcao == "2":
-        cursor.execute("SELECT * FROM vulnerabilidades WHERE ativo_id = ?;", (id_at,))
-        vulnerabilidades = cursor.fetchall()
-        
-        if not vulnerabilidades:
-            print("[!] Não há vulnerabilidades para modificar.")
-            conn.close()
-            return
-        
-        print("\nVulnerabilidades atuais:")
-        for i, v in enumerate(vulnerabilidades, start=1):
-            print(f"{i} - [{v['severidade'].upper()}] {v['descricao']} (Status: {v['status']})")
-            
-        while True:
-            idx_input = input("Número do item (ou 'v'): ").strip()
-            if idx_input.lower() == "v": 
-                conn.close()
-                return
-            try:
-                idx = int(idx_input) - 1
-                if 0 <= idx < len(vulnerabilidades): break
-                print("[!] Item inválido.")
-            except ValueError:
-                print("[!] Digite um número.")
-                
-        vuln_selecionada = vulnerabilidades[idx]
-        
-        while True:
-            print("\nNovo Status:")
-            for st in StatusVuln:
-                print(f"{st.value} - {st.name.replace('_', ' ').capitalize()}")
-            st_input = input("Escolha o status: ").strip()
-            if st_input.lower() == "v": 
-                conn.close()
-                return
-            try:
-                st_cod = int(st_input)
-                status_enum = StatusVuln(st_cod)
-                break
-            except (ValueError, KeyError):
-                print("[!] Código inválido.")
-                
-        novo_status = status_enum.name.replace("_", " ").capitalize()
-        
-        responsavel_acao = None
-        if status_enum in [StatusVuln.CORRIGIDA, StatusVuln.EM_TRATAMENTO]:
-            responsavel_acao = input("Nome do responsável pela ação: ").strip()
-            
-        cursor.execute("""
-            UPDATE vulnerabilidades 
-            SET status = ?, responsavel_correcao = ? 
-            WHERE id = ?;
-        """, (novo_status, responsavel_acao, vuln_selecionada['id']))
-        conn.commit()
-        print("[+] Status atualizado com sucesso no SQLite.")
-
-    elif opcao == "3":
-        print(f"\n--- ATUALIZAR DADOS DO ATIVO #{ativo['id']} ---")
-        print("[Dica: Pressione Enter sem digitar nada para manter o dado atual]")
-        
-        novo_nome = input(f"Nome atual [{ativo['nome']}]: ").strip()
-        if novo_nome == "": novo_nome = ativo['nome']
-
-        novo_resp = input(f"Responsável atual [{ativo['responsavel']}]: ").strip()
-        if novo_resp == "": novo_resp = ativo['responsavel']
-
-        nova_local = input(f"Localização atual [{ativo['localizacao']}]: ").strip()
-        if nova_local == "": nova_local = ativo['localizacao']
-
-        cursor.execute("""
-            UPDATE ativos 
-            SET nome = ?, responsavel = ?, localizacao = ? 
-            WHERE id = ?;
-        """, (novo_nome, novo_resp, nova_local, ativo['id']))
-        conn.commit()
-        print("[+] Dados estruturais atualizados com sucesso!")
-        
-    conn.close()
-
-def remover_ativo():
-    if not mostrar_indice(): return
-    while True:
-        id_input = input("\nID do ativo para remover definitivamente (ou 'v'): ").strip()
-        if id_input.lower() == "v": return
-        try:
-            id_at = int(id_input)
-            conn, cursor = conectar_banco()
-            
-            # Força o suporte a cascade de deleção no SQLite nesta sessão
-            cursor.execute("PRAGMA foreign_keys = ON;")
-            
-            cursor.execute("SELECT id FROM ativos WHERE id = ?;", (id_at,))
-            if cursor.fetchone():
-                cursor.execute("DELETE FROM ativos WHERE id = ?;", (id_at,))
-                conn.commit()
-                print("[+] Ativo e todas as vulnerabilidades vinculadas foram removidos via CASCADE.")
-                conn.close()
-                break
-            print("[!] ID não encontrado.")
-            conn.close()
-        except ValueError:
-            print("[!] Digite um número válido.")
-
-# ==========================================
-# 5. MENU PRINCIPAL
-# ==========================================
-def menu():
-    inicializar_banco() # Garante as tabelas prontas ao iniciar
-    while True:
-        print("\n===== SISTEMA DE INVENTÁRIO TI (SQLITE NATIVO) =====")
-        print("1. Cadastrar Ativo")
-        print("2. Listar e Consultar Ativos")
-        print("3. Gerenciar Ativo (Vulnerabilidades / Dados)")
-        print("4. Remover Ativo")
-        print("0. Sair")
-        opcao = input("\nSelecione: ").strip()
-
-        if opcao == "1": cadastrar_ativo()
-        elif opcao == "2": consultar_ativo()
-        elif opcao == "3": gerenciar_vulnerabilidades_ativo()
-        elif opcao == "4": remover_ativo()
+            remover_ativo()
         elif opcao == "0":
             print("\n======= PROGRAMA FINALIZADO =======")
+            print("Dados protegidos no arquivo JSON local.")
             break
         else:
             print("[!] Opção inválida.")
